@@ -134,10 +134,16 @@ def segment_clinical_lesion_auto(img_np, mode_str="Easy Mode (General / Screenin
     if len(brain_pixels) == 0:
         return [], np.zeros_like(gray)
 
-    # 2. Target High-Intensity Contrast Mass
+    # 2. Target High-Intensity Contrast Mass with Absolute Contrast Floor
     percentile_val = 94 if not is_critical else 91
     p_thresh = np.percentile(brain_pixels, percentile_val)
-    _, raw_cand = cv2.threshold(blurred, int(p_thresh), 255, cv2.THRESH_BINARY)
+    
+    # Floor check: Real contrast-enhanced tumors have high absolute brightness (> 160-175)
+    # Healthy brain tissues never cross this floor, preventing false positives on clean scans
+    contrast_floor = 165 if not is_critical else 145
+    effective_thresh = max(int(p_thresh), contrast_floor)
+    
+    _, raw_cand = cv2.threshold(blurred, effective_thresh, 255, cv2.THRESH_BINARY)
     raw_cand = cv2.bitwise_and(raw_cand, safe_brain)
 
     # Morphological Close & Fill
